@@ -301,7 +301,8 @@ function produce(G){
   if(!any[G.cur]){G.pl[G.cur].hand.money+=1;log(G,`${G.pl[G.cur].name} got nothing. Received a subsidy of 1`)}}
 /* 鬼と悪魔だけの特別な力：よい出目を引きやすく、手番の初めに足りない物資を受け取る */
 const cpuLv=(G,p)=>p.cpu?(G.lv??1):0;
-function rollScore(G,o,a,c,b,d,e){const B=getB(),rs=[RES[b-1],RES[d-1],RES[e-1]];let v=a===c?2:0;B.faces.forEach((f,i)=>{if((G.nums[i]!==a&&G.nums[i]!==c)||!rs.includes(G.faces[i])||blocked(G,i))return;f.v.forEach(n=>{const x=G.nodes[n];if(x)v+=(x.o===o?1:G.pl[x.o].cpu?0:-.4)*YIELD[x.k]})});return v}
+const topOf=(G,o)=>{const v=G.pl.map((_,j)=>pubVP(G,j)),t=Math.max(...v);return G.pl.map((_,j)=>j!==o&&v[j]===t)};
+function rollScore(G,o,a,c,b,d,e){const B=getB(),tp=topOf(G,o),rs=[RES[b-1],RES[d-1],RES[e-1]];let v=a===c?2:0;B.faces.forEach((f,i)=>{if((G.nums[i]!==a&&G.nums[i]!==c)||!rs.includes(G.faces[i])||blocked(G,i))return;f.v.forEach(n=>{const x=G.nodes[n];if(x)v+=(x.o===o?1:tp[x.o]?-.4:0)*YIELD[x.k]})});return v}
 function cpuGift(G,p,o){const lv=cpuLv(G,p),n=lv===3?+(Math.random()<[0,0,1,.5,.3,.25][G.n]):[0,0,0,0,3][lv];if(!n)return;const g=goalCost(G,o);for(let i=0;i<n;i++){const m=RES.filter(r=>p.hand[r]<(g[r]||0));p.hand[m.length?m[0]:RES[Math.floor(Math.random()*8)]]++}if(lv===4)p.hand.money+=3}
 function doRoll(G,a,c,b,d,e){
   G.dA=a;G.dC=c;G.dB=b;G.dD=d;G.dE=e;log(G,`${G.pl[G.cur].name} rolled: ${RN[RES[b-1]]}, ${RN[RES[d-1]]} and ${RN[RES[e-1]]}, numbers ${a} and ${c}`);
@@ -524,14 +525,14 @@ function cpuRespond(G,seat){useB(G);const o=G.offer,p=G.pl[seat],L=p.cpu?(G.lv??
   const spare=RES.every(r=>!o.want[r]||p.hand[r]-o.want[r]>=(goal[r]||0));
   const lead=pubVP(G,o.from)>=G.target-4||pubVP(G,o.from)>pubVP(G,seat)+3;return{t:'respond',ok:spare&&!lead&&val(o.give)>=val(o.want)*[.7,1,1,1.3,1.6][L]}}
 function cpuAct(G,seat){useB(G);
-  const p=G.pl[seat],B=getB(),L=p.cpu?(G.lv??1):2;
+  const p=G.pl[seat],B=getB(),L=p.cpu?(G.lv??1):2,tp=topOf(G,seat);
   if(G.ev)return cpuEv(G,seat);
   if(G.offer&&seat!==G.offer.from)return cpuRespond(G,seat);
   if(G.offer)return{t:'cancel'};
   if(G.phase==='setup'){
     if(G.step==='hut')return{t:'setupHut',n:best(setupHuts(G),n=>L?nodeScore(G,n,seat):Math.random())};
     return{t:'setupLine',e:best(legalLines(G,seat),e=>{const v=B.edges[e].find(x=>x!==G.lastHut);return B.NN[v].some(m=>G.nodes[m])?-1:nodeScore(G,v,seat)})}}
-  if(G.phase==='block')return{t:'block',f:best(B.faces.map((_,i)=>i).filter(f=>f!==G.block&&G.faces[f]!=='waste'),f=>{let v=Math.random()*.1;B.faces[f].v.forEach(n=>{const b=G.nodes[n];if(b)v+=(b.o===seat?-3:1+pubVP(G,b.o)*.2)*YIELD[b.k]*(L>=3&&!G.pl[b.o].cpu?4:1)});return v})};
+  if(G.phase==='block')return{t:'block',f:best(B.faces.map((_,i)=>i).filter(f=>f!==G.block&&G.faces[f]!=='waste'),f=>{let v=Math.random()*.1;B.faces[f].v.forEach(n=>{const b=G.nodes[n];if(b)v+=(b.o===seat?-3:1+pubVP(G,b.o)*.2)*YIELD[b.k]*(L>=3&&tp[b.o]?4:1)});return v})};
   const usable=p.cards.filter(c=>c.t<G.tick&&c.k!=='secret');
   if(G.phase==='roll'){
     if(!G.played&&usable.some(c=>c.k==='forecast')){const c=best([1,2,3,4,5,6].flatMap(d=>RES.map(r=>({d,r}))),({d,r})=>{let v=Math.random();B.faces.forEach((f,i)=>{if(G.nums[i]===d&&G.faces[i]===r&&!blocked(G,i))f.v.forEach(n=>{const b=G.nodes[n];if(b&&b.o===seat)v+=YIELD[b.k]*(p.boost.includes(r)?2:1)})});return v});return{t:'play',k:'forecast',d:c.d,r:c.r}}
@@ -553,11 +554,11 @@ function cpuAct(G,seat){useB(G);
     if(canPay(p,COST.take)&&p.hand.money>=4&&lines(G,seat)<LIMIT.line&&legalTake(G,seat).length)return{t:'take',e:best(legalTake(G,seat),()=>Math.random())};
     if(ls.length&&(!hs.length||lines(G,seat)<8)){if(canPay(p,COST.rail)&&p.hand.iron>=2&&p.hand.stone>=2)return{t:'line',k:'rail',e:lineChoice(G,seat,ls)};if(canPay(p,COST.dirt))return{t:'line',k:'dirt',e:lineChoice(G,seat,ls)}}
     if(p.hand.coal>=3&&legalUpg(G,seat).length)return{t:'upg',e:legalUpg(G,seat)[0]}}
-  if(!G.played&&usable.some(c=>c.k==='wild')&&legalWild(G,seat).length)return{t:'play',k:'wild',n:best(legalWild(G,seat),n=>YIELD[G.nodes[n].k]*1.5+pubVP(G,G.nodes[n].o)*.3+(L>=3&&!G.pl[G.nodes[n].o].cpu?5:0)+Math.random()*.1)};
-  if(!G.played&&usable.some(c=>c.k==='fire')&&legalFire(G,seat).length)return{t:'play',k:'fire',n:best(legalFire(G,seat),n=>YIELD[G.nodes[n].k]*1.5+pubVP(G,G.nodes[n].o)*.3+(L>=3&&!G.pl[G.nodes[n].o].cpu?5:0)+Math.random()*.1)};
-  if(!G.played&&usable.some(c=>c.k==='embargo')){const ld=best(G.pl.map((_,i)=>i).filter(i=>i!==seat),i=>pubVP(G,i)+(L>=3&&!G.pl[i].cpu?5:0)),g=goalCost(G,ld),c=RES.filter(r=>g[r]);return{t:'play',k:'embargo',r:c.length?c[Math.floor(Math.random()*c.length)]:'iron'}}
+  if(!G.played&&usable.some(c=>c.k==='wild')&&legalWild(G,seat).length)return{t:'play',k:'wild',n:best(legalWild(G,seat),n=>YIELD[G.nodes[n].k]*1.5+pubVP(G,G.nodes[n].o)*.3+(L>=3&&tp[G.nodes[n].o]?5:0)+Math.random()*.1)};
+  if(!G.played&&usable.some(c=>c.k==='fire')&&legalFire(G,seat).length)return{t:'play',k:'fire',n:best(legalFire(G,seat),n=>YIELD[G.nodes[n].k]*1.5+pubVP(G,G.nodes[n].o)*.3+(L>=3&&tp[G.nodes[n].o]?5:0)+Math.random()*.1)};
+  if(!G.played&&usable.some(c=>c.k==='embargo')){const ld=best(G.pl.map((_,i)=>i).filter(i=>i!==seat),i=>pubVP(G,i)+(L>=3&&tp[i]?5:0)),g=goalCost(G,ld),c=RES.filter(r=>g[r]);return{t:'play',k:'embargo',r:c.length?c[Math.floor(Math.random()*c.length)]:'iron'}}
   if(!G.played&&usable.some(c=>c.k==='shuffle')&&handN(p)*G.n<G.pl.reduce((a,q)=>a+handN(q),0))return{t:'play',k:'shuffle'};
-  if(!G.played&&usable.some(c=>c.k==='charter')&&legalCharter(G,seat).length)return{t:'play',k:'charter',n:best(legalCharter(G,seat),n=>(G.nodes[n].k==='s'?2:1)+pubVP(G,G.nodes[n].o)*.3+(L>=3&&!G.pl[G.nodes[n].o].cpu?5:0)+Math.random()*.1)};
+  if(!G.played&&usable.some(c=>c.k==='charter')&&legalCharter(G,seat).length)return{t:'play',k:'charter',n:best(legalCharter(G,seat),n=>(G.nodes[n].k==='s'?2:1)+pubVP(G,G.nodes[n].o)*.3+(L>=3&&tp[G.nodes[n].o]?5:0)+Math.random()*.1)};
   if(!G.played&&usable.some(c=>c.k==='raid')&&count(G,seat,'h')<LIMIT.hut&&legalRaid(G,seat).length)return{t:'play',k:'raid',n:best(legalRaid(G,seat),n=>nodeScore(G,n,seat)+pubVP(G,G.nodes[n].o)*.2)};
   if(!G.played){if(usable.some(c=>c.k==='import')){const g=goalCost(G,seat),m=RES.filter(r=>p.hand[r]<(g[r]||0));return{t:'play',k:'import',r:[m[0]||'iron',m[1]||m[0]||'coal']}}
     if(usable.some(c=>c.k==='bond')&&ls.length)return{t:'play',k:'bond'};
@@ -865,7 +866,7 @@ function titleView(){
                 ${sel('sz','Players',[[2,'2 players'],[3,'3 players'],[4,'4 players'],[5,'5 players']],UI.size)}
         ${sel('tg','Victory points',[[8,'8 pts (Quick)'],[16,'16 pts'],[20,'20 pts'],[24,'24 pts']],UI.target)}
       </div>
-      <div><span class="sub">Solo CPU strength</span><div class="row">${LV.map((n,i)=>`<button class="btn grow ${UI.lv===i?'on':''}" data-a="lv" data-v="${i}">${n}</button>`).join('')}</div>${UI.lv>=3?`<p class="sub">${UI.lv===3?'Brutal sometimes gets free resources and places the Roadblock to target human players\' Huts':'Demon rolls almost exactly what it wants and gets 3 resources and 3 money every turn. It has no intention of letting you win'}</p>`:''}</div>
+      <div><span class="sub">Solo CPU strength</span><div class="row">${LV.map((n,i)=>`<button class="btn grow ${UI.lv===i?'on':''}" data-a="lv" data-v="${i}">${n}</button>`).join('')}</div>${UI.lv>=3?`<p class="sub">${UI.lv===3?'Brutal sometimes gets free resources and places the Roadblock to target the leader\'s Huts':'Demon rolls almost exactly what it wants and gets 3 resources and 3 money every turn. It has no intention of letting you win'}</p>`:''}</div>
       <div class="row">
         <button class="btn main grow" data-a="create" ${on?'':'disabled'}>Create room</button>
         <button class="btn grow" data-a="local">Play vs CPU</button>

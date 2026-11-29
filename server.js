@@ -129,6 +129,11 @@ async function api(req, res, url) {
     if (!a || !STATS_EMAILS.includes(String(a.email).toLowerCase())) return out(403, { err: 'forbidden' });
     return out(200, { games: await listGames() });
   }
+  // 名前とメールを抜いた試合記録（ログインなしで誰でも見られる）
+  if (url === '/api/games/public' && req.method === 'GET') {
+    const list = (await listGames()).map(g => ({ ...g, pl: (g.pl || []).map(({ name, email, ...q }) => q) }));
+    return out(200, { games: list });
+  }
   if (url === '/api/visits' && req.method === 'GET') {
     const a = await userFromToken(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
     if (!a || !STATS_EMAILS.includes(String(a.email).toLowerCase())) return out(403, { err: 'forbidden' });
