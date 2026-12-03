@@ -16,7 +16,7 @@ const HTML = fs.readFileSync(path.join(ROOT, 'seigokaku.html'), 'utf8');
 const HTML_EN = fs.existsSync(path.join(ROOT, 'seigokaku.en.html')) ? fs.readFileSync(path.join(ROOT, 'seigokaku.en.html'), 'utf8') : null;
 const MAX_EMIT = 4 * 1024, MAX_TABLES = 300, AWAY_MS = 120000;
 
-const loadEngine = h => new Function(/<script id="engine">([\s\S]*?)<\/script>/.exec(h)[1] + '\nreturn{newGame,apply,cpuAct,viewFor,waitSeats,log,IDLE_MS,gameRecord,clockTick,clkRun,CLOCK_BACK};')();
+const loadEngine = h => new Function(/<script id="engine">([\s\S]*?)<\/script>/.exec(h)[1] + '\nreturn{newGame,apply,cpuAct,viewFor,waitSeats,log,IDLE_MS,gameRecord,clockTick,clkRun,CLOCK_BACK,offerSeat};')();
 const E = loadEngine(HTML), E_EN = HTML_EN ? loadEngine(HTML_EN) : E;
 const eng = t => (t && t.lang === 'en' ? E_EN : E);   // 英語の部屋は英語のルール文で動かす
 
@@ -351,8 +351,8 @@ function tickTable(t) {
   let s = null;
   if (G.ev) { s = E.waitSeats(G).find(auto); if (s === undefined) s = null; }
   else if (G.offer) {
-    const w = G.pl.map((_, i) => i).filter(i => i !== G.offer.from && !G.offer.no.includes(i));
-    s = w.find(auto); if (s === undefined) s = auto(G.offer.from) ? G.offer.from : null;
+    const k = JSON.stringify(G.offer) + G.tick; if (L.offK !== k) { L.offK = k; L.offAt = now; }
+    s = E.offerSeat(G, auto, now - L.offAt);   // 人が答えるまで最大10秒、CPUは待つ
   } else if (auto(G.cur)) s = G.cur;
   if (s === null || s === undefined) return;
   const X = eng(t), a = X.cpuAct(G, s), e = X.apply(G, s, a);
