@@ -268,8 +268,8 @@ function loot(G,p){if((p.loot||0)>=LOOT_MAX)return;p.loot=(p.loot||0)+1;log(G,`$
 const fullVP=(G,o)=>pubVP(G,o)+secretN(G,o);
 const log=(G,m)=>{G.log.push(m);if(G.log.length>60)G.log.shift()};
 /* 操作が止まったら離席にする時間と、いま操作を待たれている席 */
-const OFFER_WAIT=10000;
-// 提案への返事：人が答えるまで（最大10秒）CPUは待つ
+const OFFER_WAIT=20000;
+// 提案への返事：人が答えるまで（最大20秒）CPUは待つ
 function offerSeat(G,auto,age){const w=G.pl.map((_,i)=>i).filter(i=>i!==G.offer.from&&!G.offer.no.includes(i));if(w.some(i=>!auto(i))&&age<OFFER_WAIT)return null;const s=w.find(auto);return s!==undefined?s:auto(G.offer.from)?G.offer.from:null}
 const IDLE_MS=120000,waitSeats=G=>G.phase==='over'?[]:G.ev?evWait(G):G.offer?G.pl.map((_,i)=>i).filter(i=>i!==G.offer.from&&!G.offer.no.includes(i)):[G.cur];
 /* 持ち時間：1手番3分。手番が替わるたびに3分に戻り、操作する番のあいだだけ減る。カスタムでは G.clock で長さを変えられる。みんなのミニゲームと個人ミニゲームの間は止まる */
@@ -921,7 +921,7 @@ function gameView(){
   if(p&&p.afk)h+=`<div class="prompt" style="--who:var(--warn)"><b>You're Away</b><p class="sub">A CPU is playing for you. Tap the screen to return</p></div>`;
   h+=`<div class="prompt" style="--who:${PC[g.cur]}"><b>${esc(t1)}</b>${t2?`<p class="sub">${esc(t2)}</p>`:''}${(g.hot||!NET.local)&&p&&!p.afk&&waitSeats(g).includes(me)?clkBar(g,me,1)+(clkRun(g,me)||g.hot?'':`<p class="err" id="idle">${idleTxt()}</p>`):''}${UI.toast?`<p class="err">${esc(UI.toast)}</p>`:''}</div>`;
   if(g.offer&&me!==null&&me!==g.offer.from&&!g.offer.no.includes(me)){const can=canPay(p,g.offer.want);
-    h+=`<div class="offer"><b>Offer from ${esc(g.pl[g.offer.from].name)}</b><p class="sub">You get first pick (10s)</p><p>You get: ${esc(bagTxt(g.offer.give))}<br>You give: ${esc(bagTxt(g.offer.want))}</p><div class="row"><button class="btn main grow" data-a="yes" ${can?'':'disabled'}>${can?'Trade':'Not enough'}</button><button class="btn grow" data-a="no">Decline</button></div></div>`}
+    h+=`<div class="offer"><b>Offer from ${esc(g.pl[g.offer.from].name)}</b><p class="sub">You get first pick (20s)</p><p>You get: ${esc(bagTxt(g.offer.give))}<br>You give: ${esc(bagTxt(g.offer.want))}</p><div class="row"><button class="btn main grow" data-a="yes" ${can?'':'disabled'}>${can?'Trade':'Not enough'}</button><button class="btn grow" data-a="no">Decline</button></div></div>`}
   if(g.dA!==null){const sp=UI.roll>Date.now();h+=`<div class="dice ${sp?'rolling':''}">${diceFaces(g,sp).map(v=>`<b>${v}</b>`).join('')}${!sp&&g.dA===g.dC?'<span class="sub">Doubles</span>':''}</div>`}
   if(p)h+=`<div class="purse"><span class="sub">Money</span><b>${p.hand.money}</b></div><div class="hand">${RES.map(r=>`<div class="res r-${r}${artC(r)}"><b>${p.hand[r]}</b><span>${RN[r]}</span></div>`).join('')}</div>`;
   if(mine&&g.phase==='roll')h+=`<button class="btn main" data-a="roll">Roll dice</button>`;
